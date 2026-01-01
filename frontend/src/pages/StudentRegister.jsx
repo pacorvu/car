@@ -18,6 +18,12 @@ import {
 } from '@chakra-ui/react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
+import RegistrationStepper from '../components/RegistrationStepper';
+
+const MotionBox = motion(Box);
+const MotionFlex = motion(Flex);
+const MotionButton = motion(Button);
 
 const StudentRegister = () => {
   const [usn, setUsn] = useState('');
@@ -28,8 +34,11 @@ const StudentRegister = () => {
   const [verified, setVerified] = useState(false);
   const [timer, setTimer] = useState(0);
   const [canResend, setCanResend] = useState(false);
+  const [currentStep, setCurrentStep] = useState(1);
   const toast = useToast();
   const navigate = useNavigate();
+
+  const totalSteps = 10;
 
   useEffect(() => {
     let interval;
@@ -92,6 +101,8 @@ const StudentRegister = () => {
     axios.post('/auth/send-otp', { usn: result.student.usn })
       .then((res) => {
         setOtpSent(true);
+        setTimer(60);
+        setCanResend(false);
         toast({
           title: 'OTP Sent',
           description: res.data.message,
@@ -146,156 +157,299 @@ const StudentRegister = () => {
       });
   };
 
+  // Brand Colors
+  const brandGold = '#d4aa61';
+  const brandDark = '#1f363d';
+  
+  const bgColor = useColorModeValue('gray.50', 'gray.900');
+  const cardBg = useColorModeValue('white', 'gray.800');
+
   return (
     <Flex
       minH="100vh"
-      align={'center'}
-      justify={'center'}
-      bg={useColorModeValue('gray.50', 'gray.800')}
+      direction="column"
+      bg={bgColor}
+      overflow="hidden"
     >
-      <Stack spacing={8} mx={'auto'} maxW={'lg'} py={12} px={6} w="full">
-        <Stack align={'center'}>
-          <Heading fontSize={'4xl'} color="brand.dark">Student Registration</Heading>
-          <Text fontSize={'lg'} color={'gray.600'}>
-            Enter your USN to verify your details
-          </Text>
-        </Stack>
-        <Box
-          rounded={'lg'}
-          bg={useColorModeValue('white', 'gray.700')}
-          boxShadow={'lg'}
-          p={8}
-          borderTop="4px solid"
-          borderColor="brand.gold"
-        >
-          {!verified ? (
-            <Stack spacing={4}>
-              <Box as="form" onSubmit={handleCheck}>
-                <FormControl id="usn">
-                  <FormLabel>USN</FormLabel>
-                  <Input 
-                    type="text" 
-                    value={usn}
-                    onChange={(e) => setUsn(e.target.value)}
-                    focusBorderColor="brand.gold"
-                    placeholder="Enter USN (e.g., 1RVU23CSE001)"
-                    isDisabled={otpSent}
-                  />
-                </FormControl>
-                {!otpSent && (
-                  <Button
-                    mt={4}
-                    w="full"
-                    bg={'brand.dark'}
-                    color={'white'}
-                    _hover={{
-                      bg: 'brand.gold',
-                    }}
-                    type="submit"
-                    isLoading={loading}
-                  >
-                    Check USN
-                  </Button>
-                )}
-              </Box>
+      {/* Full Width Stepper Navbar */}
+      <RegistrationStepper currentStep={currentStep} />
 
-              {result && result.exists && !otpSent && (
-                <Box>
-                  <Alert status="success" borderRadius="md" mb={4}>
-                    <AlertIcon />
-                    <Box flex="1">
-                      <AlertTitle>Student Found!</AlertTitle>
-                      <AlertDescription display="block">
-                        <Text fontSize="sm">Name: {result.student.full_name}</Text>
-                        <Text fontSize="sm">School: {result.student.school_name}</Text>
+      {/* Main Content Area */}
+      <Flex 
+        flex="1" 
+        align="center" 
+        justify="center" 
+        p={8}
+        position="relative"
+      >
+        <MotionBox
+          w="full"
+          maxW="6xl"
+          bg={cardBg}
+          rounded="3xl"
+          p={12}
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ 
+            opacity: 1, 
+            scale: 1,
+            boxShadow: [
+              `0 20px 50px -12px ${brandDark}20`,
+              `0 20px 50px -12px ${brandGold}30`,
+              `0 20px 50px -12px ${brandDark}20`
+            ]
+          }}
+          transition={{ 
+            opacity: { duration: 0.5 },
+            scale: { duration: 0.5 },
+            boxShadow: { duration: 3, repeat: Infinity, ease: "easeInOut" }
+          }}
+          borderTop={`6px solid ${brandGold}`}
+        >
+          <Stack spacing={8} align="center" w="full">
+            <Stack align="center" spacing={2}>
+              <Heading 
+                fontSize="5xl" 
+                color={brandDark} 
+                fontWeight="800"
+                letterSpacing="tight"
+              >
+                Student Registration
+              </Heading>
+              <Text fontSize="xl" color="gray.500">
+                Begin your journey by verifying your USN
+              </Text>
+            </Stack>
+
+            <Box w="full" maxW="lg">
+              <AnimatePresence mode="wait">
+                {!verified ? (
+                  <MotionBox
+                    key="form"
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 20 }}
+                    transition={{ duration: 0.4 }}
+                  >
+                    <Stack spacing={6}>
+                      <Box as="form" onSubmit={handleCheck}>
+                        <FormControl id="usn">
+                          <FormLabel fontWeight="700" color={brandDark} fontSize="lg">University Seat Number (USN)</FormLabel>
+                          <Input 
+                            type="text" 
+                            value={usn}
+                            onChange={(e) => setUsn(e.target.value)}
+                            focusBorderColor={brandGold}
+                            placeholder="e.g., 1RVU23CSE001"
+                            isDisabled={otpSent}
+                            size="lg"
+                            h="16"
+                            fontSize="lg"
+                            borderWidth="2px"
+                            borderColor="gray.200"
+                            _hover={{ borderColor: brandGold }}
+                            rounded="xl"
+                          />
+                        </FormControl>
+                        {!otpSent && (
+                          <MotionButton
+                            mt={8}
+                            w="full"
+                            h="16"
+                            fontSize="xl"
+                            bg={brandDark}
+                            color="white"
+                            _hover={{
+                              bg: brandGold,
+                              transform: 'translateY(-2px)',
+                              boxShadow: 'lg',
+                            }}
+                            type="submit"
+                            isLoading={loading}
+                            whileTap={{ scale: 0.98 }}
+                            rounded="xl"
+                            fontWeight="bold"
+                          >
+                            Verify USN
+                          </MotionButton>
+                        )}
+                      </Box>
+
+                      {result && result.exists && !otpSent && (
+                        <MotionBox
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                        >
+                          <Alert 
+                            status="success" 
+                            variant="subtle"
+                            flexDirection="column"
+                            alignItems="center"
+                            justifyContent="center"
+                            textAlign="center"
+                            height="200px"
+                            rounded="2xl"
+                            bg="green.50"
+                            border="1px solid"
+                            borderColor="green.200"
+                          >
+                            <AlertIcon boxSize="40px" mr={0} color="green.500" />
+                            <AlertTitle mt={4} mb={1} fontSize="xl">
+                              Student Found!
+                            </AlertTitle>
+                            <AlertDescription maxWidth="sm">
+                              <Text fontWeight="bold" color={brandDark}>{result.student.full_name}</Text>
+                              <Text fontSize="sm" color="gray.600">{result.student.school_name}</Text>
+                            </AlertDescription>
+                          </Alert>
+                          <Button
+                            mt={6}
+                            w="full"
+                            h="16"
+                            fontSize="lg"
+                            bg={brandGold}
+                            color="white"
+                            onClick={handleSendOTP}
+                            isLoading={loading}
+                            _hover={{
+                              bg: '#c49a50',
+                              transform: 'translateY(-2px)',
+                              boxShadow: 'lg',
+                            }}
+                            rounded="xl"
+                            fontWeight="bold"
+                          >
+                            Send OTP to Registered Email
+                          </Button>
+                        </MotionBox>
+                      )}
+
+                      {otpSent && (
+                        <MotionBox
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                        >
+                          <FormControl id="otp" mb={6}>
+                            <FormLabel fontWeight="700" color={brandDark} fontSize="lg">Enter Verification Code</FormLabel>
+                            <Input 
+                              type="text" 
+                              value={otp}
+                              onChange={(e) => setOtp(e.target.value)}
+                              focusBorderColor={brandGold}
+                              placeholder="• • • • • •"
+                              maxLength={6}
+                              size="lg"
+                              h="16"
+                              borderWidth="2px"
+                              textAlign="center"
+                              fontSize="3xl"
+                              letterSpacing="0.5em"
+                              fontWeight="bold"
+                              rounded="xl"
+                            />
+                          </FormControl>
+                          <Button
+                            w="full"
+                            h="16"
+                            fontSize="xl"
+                            bg="green.500"
+                            color="white"
+                            onClick={handleVerifyOTP}
+                            isLoading={loading}
+                            _hover={{
+                              bg: 'green.600',
+                              transform: 'translateY(-2px)',
+                              boxShadow: 'lg',
+                            }}
+                            rounded="xl"
+                            fontWeight="bold"
+                          >
+                            Verify & Proceed
+                          </Button>
+                          
+                          <Button
+                            mt={4}
+                            w="full"
+                            variant="ghost"
+                            size="lg"
+                            color={brandDark}
+                            onClick={handleSendOTP}
+                            isDisabled={!canResend || loading}
+                            _hover={{ bg: 'gray.100', color: brandGold }}
+                            rounded="xl"
+                          >
+                            {timer > 0 ? `Resend OTP in ${timer}s` : 'Resend OTP'}
+                          </Button>
+                        </MotionBox>
+                      )}
+                    </Stack>
+                  </MotionBox>
+                ) : (
+                  <MotionBox
+                    key="success"
+                    initial={{ opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.9 }}
+                    textAlign="center" 
+                    py={10}
+                  >
+                    <Alert
+                      status="success"
+                      variant="subtle"
+                      flexDirection="column"
+                      alignItems="center"
+                      justifyContent="center"
+                      textAlign="center"
+                      minH="300px"
+                      rounded="3xl"
+                      bg="green.50"
+                      border="2px solid"
+                      borderColor="green.200"
+                    >
+                      <MotionBox
+                        initial={{ scale: 0 }}
+                        animate={{ scale: 1 }}
+                        transition={{ type: "spring", stiffness: 200, damping: 10 }}
+                      >
+                        <AlertIcon boxSize="60px" mr={0} color="green.500" />
+                      </MotionBox>
+                      <AlertTitle mt={6} mb={2} fontSize="3xl" fontWeight="800" color={brandDark}>
+                        Verified Successfully!
+                      </AlertTitle>
+                      <AlertDescription maxWidth="sm" fontSize="lg" color="gray.600">
+                        Redirecting you to the next step...
+                      </AlertDescription>
+                    </Alert>
+                  </MotionBox>
+                )}
+              </AnimatePresence>
+
+              {result && !result.exists && (
+                <MotionBox 
+                  mt={6}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                >
+                  <Alert 
+                    status="error" 
+                    rounded="xl"
+                    variant="left-accent"
+                    borderColor="red.500"
+                    bg="red.50"
+                  >
+                    <AlertIcon color="red.500" />
+                    <Box>
+                      <AlertTitle fontWeight="bold" color="red.700">USN Not Found</AlertTitle>
+                      <AlertDescription display="block" mt={1} color="red.600">
+                        The USN <strong>{usn}</strong> does not exist in our database.
                       </AlertDescription>
                     </Box>
                   </Alert>
-                  <Button
-                    w="full"
-                    colorScheme="teal"
-                    onClick={handleSendOTP}
-                    isLoading={loading}
-                  >
-                    Send OTP to Registered Email
-                  </Button>
-                </Box>
+                </MotionBox>
               )}
-
-              {otpSent && (
-                <Box>
-                  <FormControl id="otp" mb={4}>
-                    <FormLabel>Enter OTP</FormLabel>
-                    <Input 
-                      type="text" 
-                      value={otp}
-                      onChange={(e) => setOtp(e.target.value)}
-                      focusBorderColor="brand.gold"
-                      placeholder="Enter 6-digit OTP"
-                      maxLength={6}
-                    />
-                  </FormControl>
-                  <Button
-                    w="full"
-                    colorScheme="green"
-                    onClick={handleVerifyOTP}
-                    isLoading={loading}
-                  >
-                    Verify OTP
-                  </Button>
-                  
-                  <Button
-                    mt={4}
-                    w="full"
-                    variant="ghost"
-                    size="sm"
-                    colorScheme="blue"
-                    onClick={handleSendOTP}
-                    isDisabled={!canResend || loading}
-                  >
-                    {timer > 0 ? `Resend OTP in ${timer}s` : 'Resend OTP'}
-                  </Button>
-                </Box>
-              )}
-            </Stack>
-          ) : (
-             <Box textAlign="center" py={10} px={6}>
-               <Alert
-                 status="success"
-                 variant="subtle"
-                 flexDirection="column"
-                 alignItems="center"
-                 justifyContent="center"
-                 textAlign="center"
-                 height="200px"
-                 borderRadius="xl"
-               >
-                 <AlertIcon boxSize="40px" mr={0} />
-                 <AlertTitle mt={4} mb={1} fontSize="lg">
-                   Identity Verified!
-                 </AlertTitle>
-                 <AlertDescription maxWidth="sm">
-                   Your USN has been verified via OTP. 
-                   <br/>
-                   (Data collection steps will follow here...)
-                 </AlertDescription>
-               </Alert>
-             </Box>
-          )}
-
-          {result && !result.exists && (
-             <Box mt={4}>
-                <Alert status="warning" borderRadius="md">
-                  <AlertIcon />
-                  <AlertTitle>USN Not Found</AlertTitle>
-                  <AlertDescription display="block">
-                    The USN <strong>{usn}</strong> does not exist in our personal details database. Please contact the administrator.
-                  </AlertDescription>
-                </Alert>
-             </Box>
-          )}
-        </Box>
-      </Stack>
+            </Box>
+          </Stack>
+        </MotionBox>
+      </Flex>
     </Flex>
   );
 };

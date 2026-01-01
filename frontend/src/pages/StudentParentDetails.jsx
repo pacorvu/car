@@ -21,6 +21,7 @@ import {
 } from '@chakra-ui/react';
 import axios from 'axios';
 import { useLocation, useNavigate } from 'react-router-dom';
+import RegistrationStepper from '../components/RegistrationStepper';
 
 const StudentParentDetails = () => {
   const location = useLocation();
@@ -50,24 +51,7 @@ const StudentParentDetails = () => {
   const bg = useColorModeValue('gray.50', 'gray.800');
   const cardBg = useColorModeValue('white', 'gray.700');
 
-  useEffect(() => {
-    if (!usn) {
-      toast({
-        title: 'Error',
-        description: 'No USN provided. Please start from registration page.',
-        status: 'error',
-        duration: 3000,
-        isClosable: true,
-      });
-      navigate('/student-register');
-      return;
-    }
-    
-    fetchDetails();
-  }, [usn]);
-
-  const fetchDetails = () => {
-    setLoading(true);
+  function fetchDetails() {
     axios.post('/student/parent-details', { usn })
       .then((res) => {
         const fetchedParents = res.data.parents || {};
@@ -111,7 +95,36 @@ const StudentParentDetails = () => {
       .finally(() => {
         setLoading(false);
       });
-  };
+  }
+
+  useEffect(() => {
+    const until = Number(localStorage.getItem('student_otp_verified_until') || 0);
+    if (!until || Date.now() >= until) {
+      toast({
+        title: 'Session expired',
+        description: 'Please verify OTP again to continue.',
+        status: 'warning',
+        duration: 3000,
+        isClosable: true,
+      });
+      navigate('/student-register');
+      return;
+    }
+    if (!usn) {
+      toast({
+        title: 'Error',
+        description: 'No USN provided. Please start from registration page.',
+        status: 'error',
+        duration: 3000,
+        isClosable: true,
+      });
+      navigate('/student-register');
+      return;
+    }
+    
+    fetchDetails();
+  }, [usn, navigate, toast]);
+
 
   const handleChange = (parentType, field, value) => {
     setParentsData(prev => ({
@@ -318,7 +331,11 @@ const StudentParentDetails = () => {
       justify={'center'}
       bg={bg}
       py={12}
+      direction="column"
     >
+      <Box w="full" maxW="container.xl" px={6} mb={6}>
+        <RegistrationStepper />
+      </Box>
       <Stack spacing={8} mx={'auto'} maxW={'4xl'} w="full" px={6}>
         <Stack align={'center'}>
           <Heading fontSize={'3xl'} color="brand.dark">Parent Details</Heading>
@@ -355,19 +372,30 @@ const StudentParentDetails = () => {
           </Tabs>
 
           <Stack spacing={10} pt={6}>
-            <Button
-              loadingText="Saving"
-              size="lg"
-              bg={'brand.dark'}
-              color={'white'}
-              _hover={{
-                bg: 'brand.gold',
-              }}
-              onClick={handleSaveNext}
-              isLoading={saving}
-            >
-              Save & Next
-            </Button>
+            <Flex gap={4}>
+              <Button
+                flex={1}
+                variant="outline"
+                size="lg"
+                onClick={() => navigate('/student-personal-details')}
+              >
+                Previous
+              </Button>
+              <Button
+                flex={1}
+                loadingText="Saving"
+                size="lg"
+                bg={'brand.dark'}
+                color={'white'}
+                _hover={{
+                  bg: 'brand.gold',
+                }}
+                onClick={handleSaveNext}
+                isLoading={saving}
+              >
+                Save & Next
+              </Button>
+            </Flex>
           </Stack>
         </Box>
       </Stack>

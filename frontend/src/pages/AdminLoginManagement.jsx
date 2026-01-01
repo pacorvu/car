@@ -7,11 +7,11 @@ import {
 } from '@chakra-ui/react';
 import { FaUserPlus, FaUsers, FaSync, FaUserShield, FaArrowRight, FaArrowLeft, FaExternalLinkAlt, FaListAlt } from 'react-icons/fa';
 import axios from 'axios';
-import { useNavigate } from 'react-router-dom';
+// import { useNavigate } from 'react-router-dom';
 import ViewAllStudentsComponent from '../components/ViewAllStudentsComponent';
 
 const AdminLoginManagement = () => {
-  const navigate = useNavigate();
+  // const navigate = useNavigate();
   const [roles, setRoles] = useState([]);
   const [selectedRole, setSelectedRole] = useState(null);
   const [users, setUsers] = useState([]);

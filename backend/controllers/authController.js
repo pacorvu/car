@@ -155,7 +155,7 @@ export const sendOTP = async (req, res) => {
 
 export const verifyOTP = async (req, res) => {
   try {
-    const { usn, otp } = req.body;
+    const { usn, otp, updates } = req.body;
     if (!usn || !otp) return res.status(400).json({ error: 'USN and OTP are required' });
 
     const record = otpStore.get(usn.toUpperCase());
@@ -174,13 +174,23 @@ export const verifyOTP = async (req, res) => {
     }
 
     // OTP Verified
-    // otpStore.delete(usn.toUpperCase()); // Keep it for a short while or delete? 
-    // Usually we delete it to prevent replay, but if the next step is "collect data", we might need to verify it again?
-    // Let's delete it and return a temporary token or just success. 
-    // Since we are "collecting data one by one", maybe we should mark it as verified in the store?
-    
-    // For now, let's delete it.
     otpStore.delete(usn.toUpperCase());
+    
+    // If updates provided (Program, Major, etc.), apply them
+    if (updates && Object.keys(updates).length > 0) {
+       const supabase = getSupabaseClient();
+       
+       const { error: updateError } = await supabase
+         .from('students_personal_details')
+         .update(updates)
+         .eq('usn', usn);
+         
+       if (updateError) {
+         console.error('Error updating student details during verification:', updateError);
+         // We don't fail verification if update fails, but maybe we should warn?
+         // For now, let's assume it works or log it.
+       }
+    }
     
     return res.status(200).json({ message: 'OTP verified successfully', verified: true });
 

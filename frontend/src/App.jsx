@@ -14,10 +14,18 @@ import StudentCommunicationDetails from './pages/StudentCommunicationDetails';
 import StudentParentDetails from './pages/StudentParentDetails';
 import StudentEducationDetails from './pages/StudentEducationDetails';
 import StudentProfileDetails from './pages/StudentProfileDetails';
+import StudentSemesterAcademics from './pages/StudentSemesterAcademics';
+import StudentInternships from './pages/StudentInternships';
+import StudentTrainings from './pages/StudentTrainings';
+import StudentExperience from './pages/StudentExperience';
+import StudentProjects from './pages/StudentProjects';
+import StudentPublications from './pages/StudentPublications';
+import StudentCertifications from './pages/StudentCertifications';
+import StudentActivities from './pages/StudentActivities';
 import axios from 'axios';
 
 // Configure axios base URL
-axios.defaults.baseURL = 'http://localhost:5000/api';
+axios.defaults.baseURL = '/api';
 
 function App() {
   return (
@@ -32,6 +40,14 @@ function App() {
         <Route path="/student-parent-details" element={<StudentParentDetails />} />
         <Route path="/student-education-details" element={<StudentEducationDetails />} />
         <Route path="/student-profile-details" element={<StudentProfileDetails />} />
+        <Route path="/student-semester-academics" element={<StudentSemesterAcademics />} />
+        <Route path="/student-internships" element={<StudentInternships />} />
+        <Route path="/student-trainings" element={<StudentTrainings />} />
+        <Route path="/student-experience" element={<StudentExperience />} />
+        <Route path="/student-projects" element={<StudentProjects />} />
+        <Route path="/student-publications" element={<StudentPublications />} />
+        <Route path="/student-certifications" element={<StudentCertifications />} />
+        <Route path="/student-activities" element={<StudentActivities />} />
         <Route path="/admin/stats" element={<AdminStats />} />
         <Route path="/admin/all-students" element={<ViewAllStudents />} />
         <Route path="/admin/student/:id" element={<StudentDetails />} />

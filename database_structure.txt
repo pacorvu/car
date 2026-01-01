@@ -1,6 +1,54 @@
 -- WARNING: This schema is for context only and is not meant to be run.
 -- Table order and constraints may not be valid for execution.
 
+CREATE TABLE public.companies (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  company_name text NOT NULL UNIQUE,
+  description text,
+  company_type text,
+  address text,
+  website text,
+  linkedin text,
+  remarks1 text,
+  remarks2 text,
+  remarks3 text,
+  company_logo_link text,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT companies_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.contacts (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  company_id bigint NOT NULL,
+  contact_name text,
+  email text,
+  phone_number text,
+  role_title text,
+  remarks text,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT contacts_pkey PRIMARY KEY (id),
+  CONSTRAINT fk_contacts_company FOREIGN KEY (company_id) REFERENCES public.companies(id)
+);
+CREATE TABLE public.job_offers (
+  id integer NOT NULL DEFAULT nextval('job_offers_id_seq'::regclass),
+  usn text NOT NULL,
+  company_name text,
+  job_type text,
+  internship_duration text,
+  internship_stipend text,
+  ctc_min_lpa text,
+  ctc_max_lpa text,
+  ctc_variable_pay text,
+  designation text,
+  offer_letter_status text,
+  remarks text,
+  created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
+  updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT job_offers_pkey PRIMARY KEY (id),
+  CONSTRAINT fk_job_offers_student FOREIGN KEY (usn) REFERENCES public.students_personal_details(usn),
+  CONSTRAINT fk_job_offers_company FOREIGN KEY (company_name) REFERENCES public.companies(company_name)
+);
 CREATE TABLE public.majors (
   id bigint NOT NULL DEFAULT nextval('majors_id_seq'::regclass),
   program_id bigint NOT NULL,
@@ -18,6 +66,68 @@ CREATE TABLE public.minors (
   school_name text,
   CONSTRAINT minors_pkey PRIMARY KEY (id),
   CONSTRAINT fk_minors_school_name FOREIGN KEY (school_name) REFERENCES public.schools(name)
+);
+CREATE TABLE public.placement_student_progress (
+  id bigint NOT NULL DEFAULT nextval('placement_student_progress_id_seq'::regclass),
+  placement_event_id bigint NOT NULL,
+  company_name text NOT NULL,
+  usn text NOT NULL,
+  is_eligible text NOT NULL DEFAULT '-'::text,
+  registration_status text NOT NULL DEFAULT '-'::text,
+  approved_status text NOT NULL DEFAULT '-'::text,
+  oa_status text NOT NULL DEFAULT '-'::text,
+  gd_status text NOT NULL DEFAULT '-'::text,
+  technical_round_status text NOT NULL DEFAULT '-'::text,
+  interview_status text NOT NULL DEFAULT '-'::text,
+  hr_round_status text NOT NULL DEFAULT '-'::text,
+  final_select_status text NOT NULL DEFAULT '-'::text,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT placement_student_progress_pkey PRIMARY KEY (id),
+  CONSTRAINT fk_psp_student FOREIGN KEY (usn) REFERENCES public.students_personal_details(usn),
+  CONSTRAINT fk_psp_company FOREIGN KEY (company_name) REFERENCES public.companies(company_name),
+  CONSTRAINT fk_psp_placement FOREIGN KEY (placement_event_id) REFERENCES public.placements(id)
+);
+CREATE TABLE public.placements (
+  id bigint NOT NULL DEFAULT nextval('placements_id_seq'::regclass),
+  sn text,
+  institution text,
+  company_name text NOT NULL,
+  company_remarks text,
+  tpo text,
+  year integer,
+  eligibility_academics jsonb,
+  job_profile text,
+  type_of_hiring text,
+  job_type text,
+  internship_stipend jsonb,
+  avg_internship_stipend numeric,
+  ctc_structure jsonb,
+  job_location text,
+  job_posted_date text,
+  last_date_to_registration text,
+  no_open_positions integer,
+  eligibility_criteria text,
+  no_of_applications_received integer,
+  interview_date_status text,
+  final_selects integer,
+  offer_letter_status text,
+  on_boarding_date text,
+  remarks text,
+  ctc_remarks text,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  event_title text,
+  drive_type text,
+  drive_status text,
+  drive_schedule text,
+  published_data text,
+  eligible integer,
+  registered integer,
+  approved integer,
+  shortlisted integer,
+  CONSTRAINT placements_pkey PRIMARY KEY (id),
+  CONSTRAINT placements_company_name_fkey FOREIGN KEY (company_name) REFERENCES public.companies(company_name)
 );
 CREATE TABLE public.programs (
   id bigint NOT NULL DEFAULT nextval('programs_id_seq'::regclass),
@@ -78,7 +188,7 @@ CREATE TABLE public.student_education_history (
   education_level text NOT NULL CHECK (education_level = ANY (ARRAY['10TH'::text, '12TH'::text, 'DIPLOMA'::text, 'GRADUATION'::text, 'POST_GRADUATION'::text, 'OTHER'::text, 'EDUCATION_GAP'::text])),
   institute_name text,
   city text,
-  board_or_university text,
+  board text,
   year_of_passing integer,
   result numeric,
   result_type text CHECK (result_type = ANY (ARRAY['PERCENTAGE'::text, 'CGPA'::text])),
@@ -295,6 +405,5 @@ CREATE TABLE public.user_login (
   created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
   updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT user_login_pkey PRIMARY KEY (id),
-  CONSTRAINT fk_login_student FOREIGN KEY (usn) REFERENCES public.students_personal_details(usn),
   CONSTRAINT fk_login_role FOREIGN KEY (role_id) REFERENCES public.roles(id)
 );

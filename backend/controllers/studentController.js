@@ -6,132 +6,28 @@ export const getPersonalDetails = async (req, res) => {
     if (!usn) return res.status(400).json({ error: 'USN is required' });
 
     const supabase = getSupabaseClient();
+    
     const { data, error } = await supabase
       .from('students_personal_details')
-      .select('*')
+      .select(`
+        *,
+        programs:program_id (name),
+        specializations:specialization_id (name),
+        majors:major_id (name),
+        minors:minor_id (name)
+      `)
       .ilike('usn', usn)
       .maybeSingle();
 
     if (error) {
       return res.status(500).json({ error: error.message });
     }
-
+    
     if (!data) {
       return res.status(404).json({ error: 'Student not found' });
     }
 
     return res.status(200).json({ student: data });
-  } catch (err) {
-    return res.status(500).json({ error: err.message });
-  }
-};
-
-export const getProfileDetails = async (req, res) => {
-  try {
-    const { usn } = req.body;
-    if (!usn) return res.status(400).json({ error: 'USN is required' });
-
-    const supabase = getSupabaseClient();
-    
-    // Resolve USN
-    const { data: student, error: studentError } = await supabase
-      .from('students_personal_details')
-      .select('usn')
-      .ilike('usn', usn)
-      .maybeSingle();
-
-    if (studentError || !student) {
-      return res.status(404).json({ error: 'Student not found' });
-    }
-
-    const { data: profile, error } = await supabase
-      .from('student_profile_details')
-      .select('*')
-      .eq('usn', student.usn)
-      .maybeSingle();
-
-    if (error) {
-      return res.status(500).json({ error: error.message });
-    }
-
-    return res.status(200).json({ profile: profile || {} });
-  } catch (err) {
-    return res.status(500).json({ error: err.message });
-  }
-};
-
-export const updateProfileDetails = async (req, res) => {
-  try {
-    const { usn, updates } = req.body;
-    if (!usn || !updates) {
-      return res.status(400).json({ error: 'USN and updates are required' });
-    }
-
-    const supabase = getSupabaseClient();
-    
-    // Resolve USN
-    const { data: student, error: studentError } = await supabase
-      .from('students_personal_details')
-      .select('usn')
-      .ilike('usn', usn)
-      .maybeSingle();
-
-    if (studentError || !student) {
-      return res.status(404).json({ error: 'Student not found' });
-    }
-    const correctUsn = student.usn;
-
-    // Check existing
-    const { data: existing, error: fetchError } = await supabase
-      .from('student_profile_details')
-      .select('*')
-      .eq('usn', correctUsn)
-      .maybeSingle();
-
-    if (fetchError) return res.status(500).json({ error: fetchError.message });
-
-    let finalUpdates = {};
-    if (!existing) {
-       // Insert new
-       finalUpdates = { ...updates, usn: correctUsn };
-    } else {
-       // Update existing - Lock logic?
-       // For profile details (summary, hobbies), usually we allow edits as they evolve.
-       // User didn't specify locking for this. Let's allow updates for now.
-       // If strict locking is needed, we can uncomment the loop below.
-       
-       /*
-       Object.keys(updates).forEach(key => {
-         const dbValue = existing[key];
-         if (dbValue === null || dbValue === '' || dbValue === undefined) {
-           finalUpdates[key] = updates[key];
-         }
-       });
-       */
-       finalUpdates = updates; // Allow full updates for profile details
-    }
-
-    if (existing) {
-      const { data: updated, error: updateError } = await supabase
-        .from('student_profile_details')
-        .update(finalUpdates)
-        .eq('usn', correctUsn)
-        .select()
-        .single();
-      
-      if (updateError) return res.status(500).json({ error: updateError.message });
-      return res.status(200).json({ message: 'Updated successfully', profile: updated });
-    } else {
-      const { data: inserted, error: insertError } = await supabase
-        .from('student_profile_details')
-        .insert(finalUpdates)
-        .select()
-        .single();
-      
-      if (insertError) return res.status(500).json({ error: insertError.message });
-      return res.status(200).json({ message: 'Created successfully', profile: inserted });
-    }
-
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
@@ -158,7 +54,7 @@ export const updatePersonalDetails = async (req, res) => {
 
     // 2. Filter updates: Only allow updating fields that are null/empty in DB
     const allowedUpdates = {};
-    const sensitiveFields = ['usn', 'id', 'created_at', 'program_id', 'school_name']; // Fields that should NEVER be changed by student here
+    const sensitiveFields = ['usn', 'id', 'created_at', 'school_name']; // Fields that should NEVER be changed by student here
     
     // Whitelist known columns to prevent "column not found" errors
     const knownColumns = [
@@ -207,6 +103,77 @@ export const updatePersonalDetails = async (req, res) => {
       student: updated 
     });
 
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+};
+
+export const getDropdownOptions = async (req, res) => {
+  try {
+    const supabase = getSupabaseClient();
+    
+    const [
+      { data: programs },
+      { data: specializations },
+      { data: majors },
+      { data: minors }
+    ] = await Promise.all([
+      supabase.from('programs').select('id, name, school_name').order('name'),
+      supabase.from('specializations').select('id, name, program_id').order('name'),
+      supabase.from('majors').select('id, name').order('name'),
+      supabase.from('minors').select('id, name').order('name')
+    ]);
+
+    res.status(200).json({
+      programs: programs || [],
+      specializations: specializations || [],
+      majors: majors || [],
+      minors: minors || []
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+export const createSpecialization = async (req, res) => {
+  try {
+    const { name, program_id } = req.body;
+    if (!name || !program_id) {
+      return res.status(400).json({ error: 'Name and Program ID are required' });
+    }
+
+    const supabase = getSupabaseClient();
+    
+    // Check if exists
+    const { data: existing, error: fetchError } = await supabase
+      .from('specializations')
+      .select('id')
+      .ilike('name', name)
+      .eq('program_id', program_id)
+      .maybeSingle();
+
+    if (fetchError) return res.status(500).json({ error: fetchError.message });
+
+    if (existing) {
+      return res.status(200).json({ specialization: existing });
+    }
+
+    // Create new
+    // Title Case
+    const formattedName = name.replace(
+      /\w\S*/g,
+      text => text.charAt(0).toUpperCase() + text.substring(1).toLowerCase()
+    );
+
+    const { data: inserted, error: insertError } = await supabase
+      .from('specializations')
+      .insert({ name: formattedName, program_id })
+      .select()
+      .single();
+
+    if (insertError) return res.status(500).json({ error: insertError.message });
+
+    return res.status(201).json({ specialization: inserted });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
@@ -286,12 +253,6 @@ export const updateCommunicationDetails = async (req, res) => {
       finalUpdates = { ...updates, usn: correctUsn };
     } else {
       // Filter updates: Only allow updating fields that are null/empty in DB
-      // Unless we want to allow editing contact info? Usually contact info IS editable.
-      // The user said "whatever is already filled they shdnt edit the sensitive data".
-      // Contact info is not usually "sensitive" in the sense of immutable (like USN, DOB).
-      // However, to follow instructions strict: "if columns are empty ask to fill by them".
-      // I will apply the same locking logic for consistency, but maybe allow updating phone/email if they are not verified?
-      // I'll stick to the "locked if filled" rule for now as requested.
       
       Object.keys(updates).forEach(key => {
         const dbValue = existing[key];
@@ -309,9 +270,6 @@ export const updateCommunicationDetails = async (req, res) => {
     }
 
     // 4. Perform Upsert
-    // If existing was null, we insert. If existing, we update.
-    // Since we filtered `finalUpdates`, if it's an update, we need to merge with PK.
-    // But upsert works if we provide the PK.
     
     if (existing) {
       // Update
@@ -418,8 +376,7 @@ export const updateParentDetails = async (req, res) => {
        // Insert new
        finalUpdates = { ...updates, usn: correctUsn, parent_type: parentType };
     } else {
-       // Update existing
-       // Lock non-empty fields? "whatever is already filled they shdnt edit"
+       // Update existing - Lock logic
        Object.keys(updates).forEach(key => {
          const dbValue = existing[key];
          if (dbValue === null || dbValue === '' || dbValue === undefined) {
@@ -529,14 +486,6 @@ export const updateEducationDetails = async (req, res) => {
        finalUpdates = { ...updates, usn: correctUsn, education_level: educationLevel };
     } else {
        // Update existing
-       // Lock logic? "in history we need compulsory 10th , 12 or diploma is optional"
-       // User didn't explicitly say "lock" for history, but for consistency let's lock non-empty fields.
-       // "personal email i can edit it" - user wanted unlock there.
-       // "save and next should go to some other table" - no mention of locking.
-       // But usually, locked fields are good for data integrity if it came from system.
-       // Let's lock if it's already there to prevent accidental edits, or maybe just allow edits for now since it's "Education History".
-       // The previous pages had locking. I will APPLY locking for consistency, but maybe allow editing if requested.
-       // Actually, let's stick to the pattern: if it's filled in DB, it's locked.
        
        Object.keys(updates).forEach(key => {
          const dbValue = existing[key];
@@ -570,6 +519,156 @@ export const updateEducationDetails = async (req, res) => {
       if (insertError) return res.status(500).json({ error: insertError.message });
       return res.status(200).json({ message: 'Created successfully', education: inserted });
     }
+
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+};
+
+export const getProfileDetails = async (req, res) => {
+  try {
+    const { usn } = req.body;
+    if (!usn) return res.status(400).json({ error: 'USN is required' });
+
+    const supabase = getSupabaseClient();
+    
+    // Resolve USN
+    const { data: student, error: studentError } = await supabase
+      .from('students_personal_details')
+      .select('usn')
+      .ilike('usn', usn)
+      .maybeSingle();
+
+    if (studentError || !student) {
+      return res.status(404).json({ error: 'Student not found' });
+    }
+
+    const { data, error } = await supabase
+      .from('student_profile_details')
+      .select('*')
+      .eq('usn', student.usn)
+      .maybeSingle();
+
+    if (error) {
+      return res.status(500).json({ error: error.message });
+    }
+
+    return res.status(200).json({ profile: data || {} });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+};
+
+export const updateProfileDetails = async (req, res) => {
+  try {
+    const { usn, updates } = req.body;
+    if (!usn || !updates) {
+      return res.status(400).json({ error: 'USN and updates are required' });
+    }
+
+    const supabase = getSupabaseClient();
+    
+    // Resolve USN
+    const { data: student, error: studentError } = await supabase
+      .from('students_personal_details')
+      .select('usn')
+      .ilike('usn', usn)
+      .maybeSingle();
+
+    if (studentError || !student) {
+      return res.status(404).json({ error: 'Student not found' });
+    }
+    const correctUsn = student.usn;
+
+    const { data: existing, error: fetchError } = await supabase
+      .from('student_profile_details')
+      .select('*')
+      .eq('usn', correctUsn)
+      .maybeSingle();
+
+    if (fetchError) return res.status(500).json({ error: fetchError.message });
+
+    // Profile details are usually editable, but user said "if empty ask to fill". 
+    // For profile details (summary, dreams), these CHANGE over time. 
+    // I will allow full edits for Profile Details as they are not "Permanent Record" like DOB.
+    
+    const finalUpdates = { ...updates };
+    if (!existing) {
+       finalUpdates.usn = correctUsn;
+       const { data: inserted, error: insertError } = await supabase
+        .from('student_profile_details')
+        .insert(finalUpdates)
+        .select()
+        .single();
+      if (insertError) return res.status(500).json({ error: insertError.message });
+      return res.status(200).json({ message: 'Created successfully', profile: inserted });
+    } else {
+       const { data: updated, error: updateError } = await supabase
+        .from('student_profile_details')
+        .update(finalUpdates)
+        .eq('usn', correctUsn)
+        .select()
+        .single();
+      if (updateError) return res.status(500).json({ error: updateError.message });
+      return res.status(200).json({ message: 'Updated successfully', profile: updated });
+    }
+
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+};
+
+export const getRegistrationStatus = async (req, res) => {
+  try {
+    const { usn } = req.body;
+    if (!usn) return res.status(400).json({ error: 'USN is required' });
+
+    const supabase = getSupabaseClient();
+    
+    // Resolve USN
+    const { data: student, error: studentError } = await supabase
+      .from('students_personal_details')
+      .select('usn')
+      .ilike('usn', usn)
+      .maybeSingle();
+
+    if (studentError || !student) {
+      return res.status(404).json({ error: 'Student not found' });
+    }
+    const correctUsn = student.usn;
+
+    // Check Part 2: Personal, Parent, Communication
+    const { data: personal } = await supabase
+      .from('students_personal_details')
+      .select('dob, gender, blood_group')
+      .eq('usn', correctUsn)
+      .single();
+
+    const { count: parentCount } = await supabase
+      .from('student_parent_details')
+      .select('id', { count: 'exact' })
+      .eq('usn', correctUsn);
+
+    const { data: communication } = await supabase
+      .from('student_profile_communication')
+      .select('personal_email, phone_number')
+      .eq('usn', correctUsn)
+      .maybeSingle();
+
+    const isPersonalComplete = !!(personal?.dob && personal?.gender && personal?.blood_group);
+    const isParentComplete = (parentCount || 0) > 0;
+    const isCommunicationComplete = !!(communication?.personal_email && communication?.phone_number);
+
+    const part2Complete = isPersonalComplete && isParentComplete && isCommunicationComplete;
+
+    return res.status(200).json({
+      part2: part2Complete,
+      details: {
+        personal: isPersonalComplete,
+        parent: isParentComplete,
+        communication: isCommunicationComplete
+      }
+    });
 
   } catch (err) {
     return res.status(500).json({ error: err.message });

@@ -9,11 +9,17 @@ import {
   getEducationDetails,
   updateEducationDetails,
   getProfileDetails,
-  updateProfileDetails
+  updateProfileDetails,
+  getDropdownOptions,
+  createSpecialization,
+  getRegistrationStatus
 } from '../controllers/studentController.js';
 
 const router = express.Router();
 
+router.post('/status', getRegistrationStatus);
+router.get('/dropdown-options', getDropdownOptions);
+router.post('/specializations', createSpecialization);
 router.post('/personal-details', getPersonalDetails);
 router.put('/personal-details', updatePersonalDetails);
 

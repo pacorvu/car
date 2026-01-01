@@ -7,39 +7,46 @@ import {
   FormControl,
   FormLabel,
   Input,
-  Textarea,
   Button,
   Stack,
   useColorModeValue,
   useToast,
   SimpleGrid,
-  NumberInput,
-  NumberInputField,
-  NumberInputStepper,
-  NumberIncrementStepper,
-  NumberDecrementStepper,
+  Select,
 } from '@chakra-ui/react';
 import axios from 'axios';
 import { useLocation, useNavigate } from 'react-router-dom';
+import RegistrationStepper from '../components/RegistrationStepper';
+import { motion } from 'framer-motion';
 
-const StudentProfileDetails = () => {
+const MotionBox = motion(Box);
+
+const StudentPersonalDetails = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const toast = useToast();
   
-  const usn = location.state?.usn;
+  // Hooks must be at the top level
+  const bg = useColorModeValue('gray.50', 'gray.900');
+  const cardBg = useColorModeValue('white', 'gray.800');
+  const brandGold = '#d4aa61';
+  const brandDark = '#1f363d';
   
-  // Hooks must be at the top
-  const bg = useColorModeValue('gray.50', 'gray.800');
-  const cardBg = useColorModeValue('white', 'gray.700');
-
+  // State
+  const [usn, setUsn] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  
-  const [profileData, setProfileData] = useState({});
+  const [formData, setFormData] = useState({});
+  const [lockedFields, setLockedFields] = useState({}); // Fields that came from DB
+  const currentStep = 2;
 
   useEffect(() => {
-    if (!usn) {
+    // Logic to retrieve USN from navigation state or local storage
+    const stateUsn = location.state?.usn;
+    const storedUsn = localStorage.getItem('student_usn');
+    const finalUsn = stateUsn || storedUsn;
+
+    if (!finalUsn) {
       toast({
         title: 'Error',
         description: 'No USN provided. Please start from registration page.',
@@ -51,14 +58,33 @@ const StudentProfileDetails = () => {
       return;
     }
     
-    fetchDetails();
-  }, [usn]);
+    setUsn(finalUsn);
+    if (finalUsn) {
+      localStorage.setItem('student_usn', finalUsn);
+      fetchDetails(finalUsn);
+    }
+  }, []); // Run once on mount
 
-  const fetchDetails = () => {
+  const fetchDetails = (currentUsn) => {
     setLoading(true);
-    axios.post('/student/profile-details', { usn })
+    axios.post('/student/personal-details', { usn: currentUsn })
       .then((res) => {
-        setProfileData(res.data.profile || {});
+        const data = res.data.student;
+        // Map date_of_birth to dob
+        if (data.date_of_birth && !data.dob) {
+          data.dob = data.date_of_birth;
+        }
+        setFormData(data);
+        
+        // Lock fields that have values (non-empty strings/non-null)
+        const locked = {};
+        Object.keys(data).forEach(key => {
+          if (key === 'gender') return; // Do not lock gender
+          if (data[key] !== null && data[key] !== '' && data[key] !== undefined) {
+            locked[key] = true;
+          }
+        });
+        setLockedFields(locked);
       })
       .catch((err) => {
         toast({
@@ -74,151 +100,207 @@ const StudentProfileDetails = () => {
       });
   };
 
-  const handleChange = (field, value) => {
-    setProfileData(prev => ({
-      ...prev,
-      [field]: value
-    }));
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  const handleSaveNext = () => {
+  const handleSave = () => {
     setSaving(true);
     
-    axios.put('/student/profile-details', { 
-        usn, 
-        updates: profileData 
-    })
-    .then(() => {
+    // Check age > 15
+    if (formData.dob) {
+      const dobDate = new Date(formData.dob);
+      const today = new Date();
+      let age = today.getFullYear() - dobDate.getFullYear();
+      const m = today.getMonth() - dobDate.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < dobDate.getDate())) {
+        age--;
+      }
+      
+      if (age <= 15) {
         toast({
-          title: 'Details Saved',
-          description: 'Profile details updated successfully.',
-          status: 'success',
-          duration: 2000,
-          isClosable: true,
-        });
-        // Navigate to next page (e.g., Projects/Internships if they exist later)
-        // For now, maybe just stay or go to dashboard?
-        // User mentioned "too many pending tables", so we might need a menu or next step.
-        // I'll keep it on this page or navigate to a dashboard placeholder if needed.
-        // But usually there is a 'Next' flow.
-        // Let's assume for now we just save. Or maybe navigate to home?
-        // The user said "u just cant skip and go", implying there are more tables.
-        // I will assume for now this is the step I was asked to do.
-    })
-    .catch((err) => {
-        toast({
-          title: 'Error saving details',
-          description: err.response?.data?.error || 'Failed to save details',
+          title: 'Invalid Date of Birth',
+          description: 'Age must be greater than 15 years.',
           status: 'error',
           duration: 3000,
           isClosable: true,
         });
-    })
-    .finally(() => {
         setSaving(false);
-    });
+        return;
+      }
+    }
+
+    // Prepare updates
+    const updates = { ...formData };
+    if (updates.dob) {
+      updates.date_of_birth = updates.dob;
+    }
+
+    axios.put('/student/personal-details', { usn, updates })
+      .then((res) => {
+        toast({
+          title: 'Details Saved',
+          description: 'Personal details verified/updated.',
+          status: 'success',
+          duration: 2000,
+          isClosable: true,
+        });
+        // Navigate to next page
+        setTimeout(() => {
+          navigate('/student-communication-details', { state: { usn } });
+        }, 1500);
+      })
+      .catch((err) => {
+        toast({
+          title: 'Error saving details',
+          description: err.response?.data?.error || err.message,
+          status: 'error',
+          duration: 3000,
+          isClosable: true,
+        });
+      })
+      .finally(() => {
+        setSaving(false);
+      });
   };
 
+  // Field helper
+  const renderField = (label, name, type = 'text', options = null, optional = false) => {
+    const isLocked = lockedFields[name];
+    
+    return (
+      <FormControl id={name} isRequired={!isLocked && !optional}>
+        <FormLabel>
+          {label}
+          {optional && <Text as="span" fontSize="xs" color="gray.500" ml={1}>(Optional)</Text>}
+        </FormLabel>
+        {options ? (
+          <Select
+            name={name}
+            value={formData[name] || ''}
+            onChange={handleChange}
+            isDisabled={isLocked}
+            placeholder={`Select ${label}`}
+          >
+            {options.map(opt => (
+              <option key={opt} value={opt}>{opt}</option>
+            ))}
+          </Select>
+        ) : (
+          <Input
+            type={type}
+            name={name}
+            value={formData[name] || ''}
+            onChange={handleChange}
+            isReadOnly={isLocked}
+            variant={isLocked ? 'filled' : 'outline'}
+            bg={isLocked ? 'gray.100' : 'white'}
+            placeholder={`Enter ${label}`}
+          />
+        )}
+      </FormControl>
+    );
+  };
+
+  if (loading) {
+    return (
+      <Flex minH="100vh" align="center" justify="center">
+        <Text>Loading details...</Text>
+      </Flex>
+    );
+  }
+
   return (
-    <Box minH="100vh" bg={bg} py={12} px={{ base: 4, lg: 8 }}>
-      <Stack spacing={8} mx="auto" maxW="4xl">
-        <Stack align="center">
-          <Heading fontSize="4xl">Student Profile Details</Heading>
-          <Text fontSize="lg" color={'gray.600'}>
-            Enter your professional summary and objectives
-          </Text>
-        </Stack>
+    <Flex
+      minH="100vh"
+      direction="column"
+      bg={bg}
+      overflow="hidden"
+    >
+      <RegistrationStepper currentStep={currentStep} />
 
-        <Box rounded="lg" bg={cardBg} boxShadow="lg" p={8}>
-          <Stack spacing={6}>
-            <FormControl>
-              <FormLabel>Brief Summary</FormLabel>
-              <Textarea
-                placeholder="Brief summary of your profile..."
-                value={profileData.brief_summary || ''}
-                onChange={(e) => handleChange('brief_summary', e.target.value)}
-                rows={4}
-              />
-            </FormControl>
-
-            <FormControl>
-              <FormLabel>Key Expertise</FormLabel>
-              <Textarea
-                placeholder="List your key areas of expertise..."
-                value={profileData.key_expertise || ''}
-                onChange={(e) => handleChange('key_expertise', e.target.value)}
-                rows={3}
-              />
-            </FormControl>
-
-            <FormControl>
-              <FormLabel>Hobbies & Interests</FormLabel>
-              <Textarea
-                placeholder="Your hobbies and interests..."
-                value={profileData.hobbies_interests || ''}
-                onChange={(e) => handleChange('hobbies_interests', e.target.value)}
-                rows={3}
-              />
-            </FormControl>
-
-            <FormControl>
-              <FormLabel>Career Objective</FormLabel>
-              <Textarea
-                placeholder="Your career objectives..."
-                value={profileData.career_objective || ''}
-                onChange={(e) => handleChange('career_objective', e.target.value)}
-                rows={3}
-              />
-            </FormControl>
-
-            <SimpleGrid columns={{ base: 1, md: 2 }} spacing={6}>
-              <FormControl>
-                <FormLabel>Dream Package (LPA)</FormLabel>
-                <NumberInput
-                  min={0}
-                  precision={2}
-                  step={0.5}
-                  value={profileData.dream_package || ''}
-                  onChange={(val) => handleChange('dream_package', val)}
-                >
-                  <NumberInputField />
-                  <NumberInputStepper>
-                    <NumberIncrementStepper />
-                    <NumberDecrementStepper />
-                  </NumberInputStepper>
-                </NumberInput>
-              </FormControl>
-
-              <FormControl>
-                <FormLabel>Dream Company</FormLabel>
-                <Input
-                  placeholder="e.g. Google, Microsoft"
-                  value={profileData.dream_company || ''}
-                  onChange={(e) => handleChange('dream_company', e.target.value)}
-                />
-              </FormControl>
-            </SimpleGrid>
-
-            <Stack spacing={10} pt={2}>
-              <Button
-                loadingText="Saving"
-                size="lg"
-                bg={'blue.400'}
-                color={'white'}
-                _hover={{
-                  bg: 'blue.500',
-                }}
-                onClick={handleSaveNext}
-                isLoading={saving}
+      <Flex 
+        flex="1" 
+        align="center" 
+        justify="center" 
+        p={8}
+        position="relative"
+      >
+        <MotionBox
+          w="full"
+          maxW="6xl"
+          bg={cardBg}
+          rounded="3xl"
+          p={12}
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ 
+            opacity: 1, 
+            scale: 1,
+            boxShadow: [
+              `0 20px 50px -12px ${brandDark}20`,
+              `0 20px 50px -12px ${brandGold}30`,
+              `0 20px 50px -12px ${brandDark}20`
+            ]
+          }}
+          transition={{ 
+            opacity: { duration: 0.5 },
+            scale: { duration: 0.5 },
+            boxShadow: { duration: 3, repeat: Infinity, ease: "easeInOut" }
+          }}
+          borderTop={`6px solid ${brandGold}`}
+        >
+          <Stack spacing={8} align="center" w="full">
+            <Stack align="center" spacing={2}>
+              <Heading 
+                fontSize="4xl" 
+                color={brandDark} 
+                fontWeight="800"
+                letterSpacing="tight"
               >
-                Save Profile Details
-              </Button>
+                Personal Details
+              </Heading>
+              <Text fontSize="xl" color="gray.500">
+                Review existing data and fill in missing fields.
+              </Text>
             </Stack>
+            
+            <Box w="full">
+              <Stack spacing={6}>
+                <SimpleGrid columns={{ base: 1, md: 2 }} spacing={8}>
+                  {renderField('Full Name', 'full_name')}
+                  {renderField('USN', 'usn')}
+                  {renderField('Date of Birth', 'dob', 'date')}
+                  {renderField('Gender', 'gender', 'text', ['MALE', 'FEMALE', 'OTHER'])}
+                  {renderField('Blood Group', 'blood_group', 'text', ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'])}
+                </SimpleGrid>
+                
+                <Button
+                  mt={8}
+                  w="full"
+                  h="16"
+                  fontSize="xl"
+                  bg={brandDark}
+                  color="white"
+                  _hover={{
+                    bg: brandGold,
+                    transform: 'translateY(-2px)',
+                    boxShadow: 'lg',
+                  }}
+                  onClick={handleSave}
+                  isLoading={saving}
+                  rounded="xl"
+                  fontWeight="bold"
+                >
+                  Save & Next
+                </Button>
+              </Stack>
+            </Box>
           </Stack>
-        </Box>
-      </Stack>
-    </Box>
+        </MotionBox>
+      </Flex>
+    </Flex>
   );
 };
 
-export default StudentProfileDetails;
+export default StudentPersonalDetails;

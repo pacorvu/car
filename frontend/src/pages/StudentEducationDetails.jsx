@@ -26,6 +26,7 @@ import {
 } from '@chakra-ui/react';
 import axios from 'axios';
 import { useLocation, useNavigate } from 'react-router-dom';
+import RegistrationStepper from '../components/RegistrationStepper';
 
 const StudentEducationDetails = () => {
   const location = useLocation();
@@ -55,23 +56,7 @@ const StudentEducationDetails = () => {
     'DIPLOMA': {}
   });
 
-  useEffect(() => {
-    if (!usn) {
-      toast({
-        title: 'Error',
-        description: 'No USN provided.',
-        status: 'error',
-        duration: 3000,
-        isClosable: true,
-      });
-      navigate('/student-register');
-      return;
-    }
-    fetchDetails();
-  }, [usn]);
-
-  const fetchDetails = () => {
-    setLoading(true);
+  function fetchDetails() {
     axios.post('/student/education-details', { usn })
       .then((res) => {
         const fetchedData = res.data.education || [];
@@ -108,7 +93,35 @@ const StudentEducationDetails = () => {
         toast({ title: 'Error fetching details', description: err.message, status: 'error' });
       })
       .finally(() => setLoading(false));
-  };
+  }
+
+  useEffect(() => {
+    const until = Number(localStorage.getItem('student_otp_verified_until') || 0);
+    if (!until || Date.now() >= until) {
+      toast({
+        title: 'Session expired',
+        description: 'Please verify OTP again to continue.',
+        status: 'warning',
+        duration: 3000,
+        isClosable: true,
+      });
+      navigate('/student-register');
+      return;
+    }
+    if (!usn) {
+      toast({
+        title: 'Error',
+        description: 'No USN provided.',
+        status: 'error',
+        duration: 3000,
+        isClosable: true,
+      });
+      navigate('/student-register');
+      return;
+    }
+    fetchDetails();
+  }, [usn, navigate, toast]);
+
 
   const handleChange = (level, field, value) => {
     setEducationData(prev => ({
@@ -353,7 +366,11 @@ const StudentEducationDetails = () => {
       justify={'center'}
       bg={bg}
       py={12}
+      direction="column"
     >
+      <Box w="full" maxW="container.xl" px={6} mb={6}>
+        <RegistrationStepper />
+      </Box>
       <Stack spacing={8} mx={'auto'} maxW={'4xl'} w="full" px={6}>
         <Stack align={'center'}>
           <Heading fontSize={'3xl'} color="brand.dark">Education History</Heading>
@@ -390,19 +407,30 @@ const StudentEducationDetails = () => {
           </Tabs>
 
           <Stack spacing={10} pt={6}>
-            <Button
-              loadingText="Saving"
-              size="lg"
-              bg={'brand.dark'}
-              color={'white'}
-              _hover={{
-                bg: 'brand.gold',
-              }}
-              onClick={handleSaveNext}
-              isLoading={saving}
-            >
-              Save & Finish
-            </Button>
+            <Flex gap={4}>
+              <Button
+                flex={1}
+                variant="outline"
+                size="lg"
+                onClick={() => navigate('/student-parent-details')}
+              >
+                Previous
+              </Button>
+              <Button
+                flex={1}
+                loadingText="Saving"
+                size="lg"
+                bg={'brand.dark'}
+                color={'white'}
+                _hover={{
+                  bg: 'brand.gold',
+                }}
+                onClick={handleSaveNext}
+                isLoading={saving}
+              >
+                Save & Next
+              </Button>
+            </Flex>
           </Stack>
         </Box>
       </Stack>

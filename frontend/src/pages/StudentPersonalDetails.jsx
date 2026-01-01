@@ -16,6 +16,10 @@ import {
 } from '@chakra-ui/react';
 import axios from 'axios';
 import { useLocation, useNavigate } from 'react-router-dom';
+import RegistrationStepper from '../components/RegistrationStepper';
+import { motion } from 'framer-motion';
+
+const MotionBox = motion(Box);
 
 const StudentPersonalDetails = () => {
   const location = useLocation();
@@ -23,8 +27,10 @@ const StudentPersonalDetails = () => {
   const toast = useToast();
   
   // Hooks must be at the top level
-  const bg = useColorModeValue('gray.50', 'gray.800');
-  const cardBg = useColorModeValue('white', 'gray.700');
+  const bg = useColorModeValue('gray.50', 'gray.900');
+  const cardBg = useColorModeValue('white', 'gray.800');
+  const brandGold = '#d4aa61';
+  const brandDark = '#1f363d';
   
   // State
   const [usn, setUsn] = useState('');
@@ -32,6 +38,7 @@ const StudentPersonalDetails = () => {
   const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState({});
   const [lockedFields, setLockedFields] = useState({}); // Fields that came from DB
+  const currentStep = 2;
 
   useEffect(() => {
     // Logic to retrieve USN from navigation state or local storage
@@ -207,49 +214,91 @@ const StudentPersonalDetails = () => {
   return (
     <Flex
       minH="100vh"
-      align={'center'}
-      justify={'center'}
+      direction="column"
       bg={bg}
-      py={12}
+      overflow="hidden"
     >
-      <Stack spacing={8} mx={'auto'} maxW={'4xl'} w="full" px={6}>
-        <Stack align={'center'}>
-          <Heading fontSize={'3xl'} color="brand.dark">Personal Details</Heading>
-          <Text fontSize={'lg'} color={'gray.600'}>
-            Review existing data and fill in missing fields.
-          </Text>
-        </Stack>
-        
-        <Box
-          rounded={'lg'}
+      <RegistrationStepper currentStep={currentStep} />
+
+      <Flex 
+        flex="1" 
+        align="center" 
+        justify="center" 
+        p={8}
+        position="relative"
+      >
+        <MotionBox
+          w="full"
+          maxW="6xl"
           bg={cardBg}
-          boxShadow={'lg'}
-          p={8}
-          borderTop="4px solid"
-          borderColor="brand.gold"
+          rounded="3xl"
+          p={12}
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ 
+            opacity: 1, 
+            scale: 1,
+            boxShadow: [
+              `0 20px 50px -12px ${brandDark}20`,
+              `0 20px 50px -12px ${brandGold}30`,
+              `0 20px 50px -12px ${brandDark}20`
+            ]
+          }}
+          transition={{ 
+            opacity: { duration: 0.5 },
+            scale: { duration: 0.5 },
+            boxShadow: { duration: 3, repeat: Infinity, ease: "easeInOut" }
+          }}
+          borderTop={`6px solid ${brandGold}`}
         >
-          <Stack spacing={6}>
-            <SimpleGrid columns={{ base: 1, md: 2 }} spacing={6}>
-              {renderField('Full Name', 'full_name')}
-              {renderField('USN', 'usn')}
-              {renderField('Date of Birth', 'dob', 'date')}
-              {renderField('Gender', 'gender', 'text', ['MALE', 'FEMALE', 'OTHER'])}
-              {renderField('Blood Group', 'blood_group', 'text', ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'])}
-            </SimpleGrid>
+          <Stack spacing={8} align="center" w="full">
+            <Stack align="center" spacing={2}>
+              <Heading 
+                fontSize="4xl" 
+                color={brandDark} 
+                fontWeight="800"
+                letterSpacing="tight"
+              >
+                Personal Details
+              </Heading>
+              <Text fontSize="xl" color="gray.500">
+                Review existing data and fill in missing fields.
+              </Text>
+            </Stack>
             
-            <Button
-              bg={'brand.dark'}
-              color={'white'}
-              _hover={{ bg: 'brand.gold' }}
-              size="lg"
-              onClick={handleSave}
-              isLoading={saving}
-            >
-              Save & Next
-            </Button>
+            <Box w="full">
+              <Stack spacing={6}>
+                <SimpleGrid columns={{ base: 1, md: 2 }} spacing={8}>
+                  {renderField('Full Name', 'full_name')}
+                  {renderField('USN', 'usn')}
+                  {renderField('Date of Birth', 'dob', 'date')}
+                  {renderField('Gender', 'gender', 'text', ['MALE', 'FEMALE', 'OTHER'])}
+                  {renderField('Blood Group', 'blood_group', 'text', ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'])}
+                </SimpleGrid>
+                
+                <Button
+                  mt={8}
+                  w="full"
+                  h="16"
+                  fontSize="xl"
+                  bg={brandDark}
+                  color="white"
+                  _hover={{
+                    bg: brandGold,
+                    transform: 'translateY(-2px)',
+                    boxShadow: 'lg',
+                  }}
+                  onClick={handleSave}
+                  isLoading={saving}
+                  rounded="xl"
+                  fontWeight="bold"
+                >
+                  Save & Next
+                </Button>
+              </Stack>
+            </Box>
           </Stack>
-        </Box>
-      </Stack>
+        </MotionBox>
+      </Flex>
     </Flex>
   );
 };

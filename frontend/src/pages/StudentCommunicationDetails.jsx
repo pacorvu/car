@@ -16,6 +16,7 @@ import {
 } from '@chakra-ui/react';
 import axios from 'axios';
 import { useLocation, useNavigate } from 'react-router-dom';
+import RegistrationStepper from '../components/RegistrationStepper';
 
 const StudentCommunicationDetails = () => {
   const location = useLocation();
@@ -32,28 +33,11 @@ const StudentCommunicationDetails = () => {
   
   // Verification states
   const [emailVerified, setEmailVerified] = useState(false);
-  const [otpSent, setOtpSent] = useState(false);
   const [otp, setOtp] = useState('');
   const [showOtpInput, setShowOtpInput] = useState(false);
 
   const bg = useColorModeValue('gray.50', 'gray.800');
   const cardBg = useColorModeValue('white', 'gray.700');
-
-  useEffect(() => {
-    if (!usn) {
-      toast({
-        title: 'Error',
-        description: 'No USN provided. Please start from registration page.',
-        status: 'error',
-        duration: 3000,
-        isClosable: true,
-      });
-      navigate('/student-register');
-      return;
-    }
-    
-    fetchDetails();
-  }, [usn]);
 
   const fetchDetails = () => {
     setLoading(true);
@@ -61,14 +45,12 @@ const StudentCommunicationDetails = () => {
       .then((res) => {
         const data = res.data.communication;
         
-        // Default country code to +91 if missing
         if (!data.phone_country_code) {
           data.phone_country_code = '+91';
         }
 
         setFormData(data);
         
-        // Lock fields that have values (non-empty strings/non-null)
         const locked = {};
         Object.keys(data).forEach(key => {
           if (data[key] !== null && data[key] !== '' && data[key] !== undefined) {
@@ -76,25 +58,9 @@ const StudentCommunicationDetails = () => {
           }
         });
         
-        // Always freeze college email from editing (as per requirement)
         locked['college_email'] = true;
+        delete locked['personal_email'];
         
-        // Check if personal email was already locked (meaning it was filled in DB)
-        // If it was filled in DB, we assume it was verified or we trust it. 
-        // Or if user wants to edit it, they can, but then they have to verify.
-        // Wait, if it's in DB, can they edit it? The generic lock logic above locks it.
-        // User said: "personal email i can edit it"
-        // So we should UNLOCK personal email even if it has value?
-        // But then we force verification.
-        
-        // Let's UNLOCK personal email always, but set verified=true ONLY if we didn't change it yet.
-        // Actually, if we unlock it, `handleChange` will trigger.
-        
-        delete locked['personal_email']; // Explicitly allow editing personal email
-        
-        // Initial state: If there's an email from DB, assume verified initially until changed?
-        // Or maybe force verification if they want to proceed?
-        // Let's assume if it came from DB, it's valid. If they change it, verified=false.
         if (data.personal_email) {
             setEmailVerified(true);
         }
@@ -115,13 +81,40 @@ const StudentCommunicationDetails = () => {
       });
   };
 
+  useEffect(() => {
+    const until = Number(localStorage.getItem('student_otp_verified_until') || 0);
+    if (!until || Date.now() >= until) {
+      toast({
+        title: 'Session expired',
+        description: 'Please verify OTP again to continue.',
+        status: 'warning',
+        duration: 3000,
+        isClosable: true,
+      });
+      navigate('/student-register');
+      return;
+    }
+    if (!usn) {
+      toast({
+        title: 'Error',
+        description: 'No USN provided. Please start from registration page.',
+        status: 'error',
+        duration: 3000,
+        isClosable: true,
+      });
+      navigate('/student-register');
+      return;
+    }
+    
+    setTimeout(fetchDetails, 0);
+  }, [usn, navigate, toast]);
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
     
     if (name === 'personal_email') {
       setEmailVerified(false);
-      setOtpSent(false);
       setShowOtpInput(false);
       setOtp('');
     }
@@ -135,7 +128,6 @@ const StudentCommunicationDetails = () => {
     setLoading(true);
     axios.post('/auth/send-email-otp', { email: formData.personal_email })
       .then(() => {
-        setOtpSent(true);
         setShowOtpInput(true);
         toast({ title: 'OTP Sent', description: 'Check your email inbox', status: 'success' });
       })
@@ -175,20 +167,42 @@ const StudentCommunicationDetails = () => {
     setSaving(true);
     
     axios.put('/student/communication-details', { usn, updates: formData })
-      .then((res) => {
-        toast({
-          title: 'Details Saved',
-          description: 'Communication details verified/updated.',
-          status: 'success',
-          duration: 2000,
-          isClosable: true,
-        });
-        // Navigate to next page (Parent Details)
-        navigate('/student-parent-details', { state: { usn } });
+      .then(() => {
+        // Check Part Completion
+        return axios.post('/student/status', { usn });
+      })
+      .then((statusRes) => {
+        const status = statusRes.data;
+        if (status.part2) {
+           toast({
+            title: 'Part 2 Completed',
+            description: 'Moving to Academic Details...',
+            status: 'success',
+            duration: 2000,
+            isClosable: true,
+          });
+          setTimeout(() => {
+            navigate('/student-education-details', { state: { usn } });
+          }, 1500);
+        } else {
+           // Construct error message
+           const missing = [];
+           if (!status.details.personal) missing.push('Personal Details');
+           if (!status.details.parent) missing.push('Parent Details');
+           if (!status.details.communication) missing.push('Communication Details');
+           
+           toast({
+            title: 'Part 2 Incomplete',
+            description: `Please complete: ${missing.join(', ')}`,
+            status: 'warning',
+            duration: 5000,
+            isClosable: true,
+          });
+        }
       })
       .catch((err) => {
         toast({
-          title: 'Error saving details',
+          title: 'Error',
           description: err.response?.data?.error || err.message,
           status: 'error',
           duration: 3000,
@@ -250,7 +264,11 @@ const StudentCommunicationDetails = () => {
       justify={'center'}
       bg={bg}
       py={12}
+      direction="column"
     >
+      <Box w="full" maxW="container.xl" px={6} mb={6}>
+        <RegistrationStepper />
+      </Box>
       <Stack spacing={8} mx={'auto'} maxW={'4xl'} w="full" px={6}>
         <Stack align={'center'}>
           <Heading fontSize={'3xl'} color="brand.dark">Communication Details</Heading>
@@ -352,16 +370,27 @@ const StudentCommunicationDetails = () => {
 
             </SimpleGrid>
             
-            <Button
-              bg={'brand.dark'}
-              color={'white'}
-              _hover={{ bg: 'brand.gold' }}
-              size="lg"
-              onClick={handleSave}
-              isLoading={saving}
-            >
-              Save & Next
-            </Button>
+            <Flex gap={4}>
+              <Button
+                flex={1}
+                variant="outline"
+                size="lg"
+                onClick={() => navigate('/student-parent-details')}
+              >
+                Previous
+              </Button>
+              <Button
+                flex={1}
+                bg={'brand.dark'}
+                color={'white'}
+                _hover={{ bg: 'brand.gold' }}
+                size="lg"
+                onClick={handleSave}
+                isLoading={saving}
+              >
+                Save & Next
+              </Button>
+            </Flex>
           </Stack>
         </Box>
       </Stack>

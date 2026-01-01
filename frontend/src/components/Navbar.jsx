@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Box, Flex, Button, Heading, Spacer } from '@chakra-ui/react';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { Box, Flex, Button, Heading, Spacer, IconButton } from '@chakra-ui/react';
+import { ArrowBackIcon } from '@chakra-ui/icons';
+import { Link as RouterLink, useNavigate, useLocation } from 'react-router-dom';
+import { motion } from 'framer-motion';
 
 const Navbar = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [user, setUser] = useState(null);
 
   const updateUser = () => {
@@ -16,7 +19,7 @@ const Navbar = () => {
   };
 
   useEffect(() => {
-    updateUser();
+    setTimeout(updateUser, 0);
     window.addEventListener('auth-change', updateUser);
     return () => window.removeEventListener('auth-change', updateUser);
   }, []);
@@ -28,8 +31,30 @@ const Navbar = () => {
   };
 
   return (
-    <Box bg="brand.dark" px={4} py={3} shadow="md">
-      <Flex alignItems="center" maxW="container.xl" mx="auto">
+    <motion.div
+      initial={{ y: -100, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      transition={{ duration: 0.8, ease: "easeOut" }}
+      style={{ position: 'sticky', top: 0, zIndex: 1000 }}
+    >
+      <Box 
+        bg="brand.dark" 
+        px={4} 
+        py={3} 
+        shadow="md"
+      >
+        <Flex alignItems="center" maxW="container.xl" mx="auto">
+        {location.pathname !== '/' && (
+          <IconButton
+            icon={<ArrowBackIcon />}
+            onClick={() => navigate(-1)}
+            variant="ghost"
+            color="white"
+            mr={4}
+            aria-label="Go Back"
+            _hover={{ bg: 'whiteAlpha.200', color: 'brand.gold' }}
+          />
+        )}
         <RouterLink to="/">
           <Heading size="md" color="brand.gold">
             Placement Cell
@@ -48,15 +73,17 @@ const Navbar = () => {
               >
                 Home
               </Button>
-              <Button 
-                as={RouterLink} 
-                to="/student-register" 
-                variant="ghost" 
-                color="white" 
-                _hover={{ bg: 'whiteAlpha.200', color: 'brand.gold' }}
-              >
-                Student Register
-              </Button>
+              {!location.pathname.includes('/student-') && (
+                <Button 
+                  as={RouterLink} 
+                  to="/student-register" 
+                  variant="ghost" 
+                  color="white" 
+                  _hover={{ bg: 'whiteAlpha.200', color: 'brand.gold' }}
+                >
+                  Student Register
+                </Button>
+              )}
             </>
           )}
           {user ? (
@@ -114,7 +141,8 @@ const Navbar = () => {
           )}
         </Flex>
       </Flex>
-    </Box>
+      </Box>
+    </motion.div>
   );
 };
 
